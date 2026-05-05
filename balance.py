@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 import json
 import os
+import shutil
+import subprocess
 import sys
 import time
 import urllib.request
@@ -63,9 +65,44 @@ def show():
         print(f"DeepSeek {symbol}{balance}")
 
 
+def notify():
+    try:
+        with open(CACHE_FILE, encoding="utf-8") as f:
+            cache = json.load(f)
+    except Exception:
+        return
+
+    balance = cache.get("total_balance", "0")
+    currency = cache.get("currency", "CNY")
+    symbol = "¥" if currency == "CNY" else currency
+    age = time.time() - cache.get("updated_at", 0)
+
+    if age > CACHE_TTL:
+        text = f"DeepSeek {symbol}{balance} (缓存已过期)"
+    else:
+        text = f"DeepSeek {symbol}{balance}"
+
+    lark_cli = shutil.which("lark-cli") or shutil.which("lark-cli.cmd")
+    if not lark_cli:
+        return
+
+    subprocess.run(
+        [
+            lark_cli, "im", "+messages-send",
+            "--as", "bot",
+            "--user-id", "ou_536bb9b0654295431a9b02468e6cc9c5",
+            "--text", text,
+        ],
+        capture_output=True,
+        timeout=10,
+    )
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "show"
     if cmd == "fetch":
         fetch()
+    elif cmd == "notify":
+        notify()
     else:
         show()
